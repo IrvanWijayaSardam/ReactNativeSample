@@ -1,6 +1,7 @@
-import {useState} from 'react';
+import {useState, useEffect, useCallback} from 'react';
 import {
   Alert,
+  AppState,
   StatusBar,
   StyleSheet,
   Text,
@@ -9,6 +10,7 @@ import {
   View,
   Platform,
   ToastAndroid,
+  NativeModules,
 } from 'react-native';
 import {SafeAreaProvider, useSafeAreaInsets} from 'react-native-safe-area-context';
 
@@ -26,7 +28,28 @@ function App() {
 function AppContent() {
   const safeAreaInsets = useSafeAreaInsets();
   const [gold, setGold] = useState(0);
+  const [threat, setThreat] = useState<{code: string; timestamp: string} | null>(null);
   const GOAL = 99999;
+
+  const readThreat = useCallback(() => {
+    NativeModules.IntentData.getIntentExtras()
+      .then((extras: {threat_code?: string; timestamp?: string}) => {
+        if (extras.threat_code) {
+          setThreat({code: extras.threat_code, timestamp: extras.timestamp ?? ''});
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    readThreat();
+    const sub = AppState.addEventListener('change', next => {
+      if (next === 'active') readThreat();
+    });
+    return () => sub.remove();
+  }, [readThreat]);
+
+  const dismissThreat = useCallback(() => setThreat(null), []);
 
   const addGold = () =>
     setGold(g => {
@@ -52,6 +75,20 @@ function AppContent() {
           paddingBottom: safeAreaInsets.bottom + 24,
         },
       ]}>
+      {/* Threat banner */}
+      {threat && (
+        <View style={styles.threatBanner}>
+          <Text style={styles.threatTitle}>⚠️ THREAT DETECTED</Text>
+          <Text style={styles.threatDetail}>Code: {threat.code}</Text>
+          {threat.timestamp ? (
+            <Text style={styles.threatDetail}>Time: {threat.timestamp}</Text>
+          ) : null}
+          <TouchableOpacity onPress={dismissThreat} style={styles.threatDismiss}>
+            <Text style={styles.threatDismissText}>Dismiss</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
       {/* Goal card */}
       <View style={styles.goalCard}>
         <Text style={styles.goalTitle}>🏆 Gold Rush</Text>
@@ -168,6 +205,38 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     textTransform: 'uppercase',
     letterSpacing: 1,
+  },
+  threatBanner: {
+    marginHorizontal: 16,
+    marginTop: 8,
+    padding: 16,
+    borderRadius: 12,
+    backgroundColor: '#7f1d1d',
+    borderWidth: 2,
+    borderColor: '#ef4444',
+    gap: 6,
+  },
+  threatTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#fca5a5',
+  },
+  threatDetail: {
+    fontSize: 13,
+    color: '#fecaca',
+  },
+  threatDismiss: {
+    marginTop: 4,
+    alignSelf: 'flex-end',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: '#dc2626',
+  },
+  threatDismissText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#fff',
   },
 });
 
