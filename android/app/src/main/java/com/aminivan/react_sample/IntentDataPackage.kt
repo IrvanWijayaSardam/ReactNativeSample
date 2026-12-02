@@ -12,6 +12,7 @@ class IntentDataPackage : ReactPackage {
     ): List<NativeModule> {
         val modules = ArrayList<NativeModule>()
         modules.add(IntentDataModule(reactContext))
+        modules.add(SecurityReportMetadataModule(reactContext))
         return modules
     }
 
